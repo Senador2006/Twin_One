@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "model_kind": "centroid_softmax",
+  "description": "Centróides por estação + distância ponderada + softmax (sem NumPy)",
+  "classes": [
+    "Antigripal / Analgésico",
+    "Anti-histamínico / Corticoide",
+    "Repositor eletrolítico / Antitérmico"
+  ],
+  "prototypes": [
+    {
+      "mes": 7.0,
+      "t": 15.0,
+      "u": 35.0,
+      "classe": "Antigripal / Analgésico"
+    },
+    {
+      "mes": 5.5,
+      "t": 22.0,
+      "u": 60.0,
+      "classe": "Anti-histamínico / Corticoide"
+    },
+    {
+      "mes": 1.0,
+      "t": 31.0,
+      "u": 85.0,
+      "classe": "Repositor eletrolítico / Antitérmico"
+    }
+  ],
+  "weights": {
+    "Mes": 0.34,
+    "Temperatura": 0.33,
+    "Umidade": 0.33
+  },
+  "softmax_tau": 1.15,
+  "built_at_utc": "2026-04-12T17:07:05.292556+00:00"
+}
