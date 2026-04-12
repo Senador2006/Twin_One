@@ -69,3 +69,7 @@ No `.env` do backend (pasta `backend`):
 | `models/seasonal_model.json` | Pesos / protótipos do modelo |
 | `twin_one.py` | Notebook/script sklearn (referência) |
 | `requirements.txt` | Dependências da API |
+
+## Link do Deploy
+
+- https://twin-one.onrender.com
