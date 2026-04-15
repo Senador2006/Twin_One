@@ -50,7 +50,7 @@ def get_model_info() -> dict[str, Any]:
         "built_at_utc": cfg.get("built_at_utc"),
         "weights": cfg.get("weights"),
         "prototypes_count": len(cfg.get("prototypes") or []),
-        "source_file": str(_MODEL_FILE) if _MODEL_FILE.is_file() else None,
+        "source_file": _MODEL_FILE.name if _MODEL_FILE.is_file() else None,
     }
 
 
@@ -130,18 +130,27 @@ def resolve_features(
 
     if weather:
         if weather.get("temperature_celsius") is not None:
-            base_t = float(weather["temperature_celsius"])
-            meta["source"] = "weather.temperature_celsius"
+            try:
+                base_t = float(weather["temperature_celsius"])
+                meta["source"] = "weather.temperature_celsius"
+            except (ValueError, TypeError):
+                pass
         if weather.get("relative_humidity_pct") is not None:
-            base_u = float(weather["relative_humidity_pct"])
-            if meta["source"] == "weather.temperature_celsius":
-                meta["source"] = "weather.full"
-            else:
-                meta["source"] = "weather.relative_humidity_pct"
+            try:
+                base_u = float(weather["relative_humidity_pct"])
+                if meta["source"] == "weather.temperature_celsius":
+                    meta["source"] = "weather.full"
+                else:
+                    meta["source"] = "weather.relative_humidity_pct"
+            except (ValueError, TypeError):
+                pass
 
         drop = weather.get("temp_drop_celsius_48h")
         if drop is not None and weather.get("temperature_celsius") is None:
-            base_t = max(-5.0, base_t - float(drop) * 0.35)
-            meta["temp_drop_adjustment"] = float(drop)
+            try:
+                base_t = max(-5.0, base_t - float(drop) * 0.35)
+                meta["temp_drop_adjustment"] = float(drop)
+            except (ValueError, TypeError):
+                pass
 
     return round(base_t, 1), round(base_u, 1), meta
