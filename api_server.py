@@ -6,15 +6,59 @@ Entrada: clima + metadados leves (sem estoque obrigatório). Modelo em models/se
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from seasonal_model import get_model_info, predict_seasonal, resolve_features
 
-app = FastAPI(title="Twin_one Seasonal", version="1.0.0")
+# --- Security: disable interactive docs in production ---
+_env = os.getenv("ENVIRONMENT", "production").lower()
+_docs_url = "/docs" if _env == "development" else None
+_redoc_url = "/redoc" if _env == "development" else None
+_openapi_url = "/openapi.json" if _env == "development" else None
+
+app = FastAPI(
+    title="Twin_one Seasonal",
+    version="1.0.0",
+    docs_url=_docs_url,
+    redoc_url=_redoc_url,
+    openapi_url=_openapi_url,
+)
+
+# --- Security: CORS – restrictive by default ---
+_allowed_origins = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+# --- Security: API-key authentication ---
+_API_KEY = os.getenv("TWIN_ONE_API_KEY")
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def verify_api_key(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+) -> None:
+    """Reject the request when an API key is configured but not supplied (or wrong)."""
+    if not _API_KEY:
+        return  # auth disabled – no key configured
+    if credentials is None or credentials.credentials != _API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
 class WeatherIn(BaseModel):
@@ -51,13 +95,13 @@ def health():
     return {"status": "ok", "service": "twin_one_seasonal"}
 
 
-@app.get("/v1/model")
+@app.get("/v1/model", dependencies=[Depends(verify_api_key)])
 def model_info():
     """Metadados do arquivo seasonal_model.json (gerado por build_model.py)."""
     return get_model_info()
 
 
-@app.post("/v1/forecasts/demand")
+@app.post("/v1/forecasts/demand", dependencies=[Depends(verify_api_key)])
 def forecast_demand(body: ForecastDemandRequest):
     """
     Processa previsão com modelo já carregado de models/seasonal_model.json.
@@ -83,7 +127,12 @@ def forecast_demand(body: ForecastDemandRequest):
 
     epi = body.epidemiology or {}
     dengue_pct = epi.get("dengue_like_increase_pct_nearby_50km")
-    epidemiology_factor = 1.0 + min(0.35, (float(dengue_pct) / 100.0) * 0.5) if dengue_pct is not None else 1.0
+    epidemiology_factor = 1.0
+    if dengue_pct is not None:
+        try:
+            epidemiology_factor = 1.0 + min(0.35, (float(dengue_pct) / 100.0) * 0.5)
+        except (ValueError, TypeError):
+            pass  # fall back to neutral factor
 
     demand_multiplier = round(0.85 + 0.35 * float(base_p) * epidemiology_factor, 4)
 
